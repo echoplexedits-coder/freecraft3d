@@ -1,6 +1,10 @@
-# Development record — 0.1
+# Development record — 0.2
 
-## Verified outside Unreal
+## Windows validation
+
+UE 5.7 Development Win64 builds of FreeCraft3DEditor and FreeCraft3D compiled and linked with MSVC 14.51 and the Windows SDK 10.0.26100.0. UnrealBuildTool flags were `-NoUBA -NoDebugInfo -NoPCH -MaxParallelActions=2`. Native terrain tests passed under MSVC. The editor command exited without producing the expected assets. No play session, cook or package has been verified.
+
+## Terrain checks
 
 The terrain kernel uses a dense byte grid with a neighbor halo, deterministic integer hashing, interpolated heights, surface bands, caves, ores, trees and sea fill. Tests compare every visible face of four 16-wide chunks with a 32-wide build across 20 seeds. They also exercise negative coordinates, boundary removals, replacement and seed variation.
 
@@ -13,8 +17,8 @@ The terrain kernel uses a dense byte grid with a neighbor halo, deterministic in
 
 ## Next validation pass
 
-1. Build both UE targets and run the editor content script. Resolve UHT, engine API and shader errors. Check the cooked asset list and confirm correct colors and translucent water.
+1. Run the editor content script. Resolve UHT, engine API and shader errors. Check the cooked asset list and confirm correct colors and translucent water.
 2. In PIE check initial spawn, movement, exposed face winding, trace section IDs, cave collision and cross-border mining. Travel quickly during chunk rebuilds and verify fall recovery. Check save/reload after editing both sides of a boundary and after a failed load. Test pause and slot travel in standalone.
-3. Profile mesh section collision cooking and frame times in Unreal Insights on integrated and discrete GPUs. Current rebuilds recook sections synchronously and scan all edits per snapshot. Add spatial indexing, greedy meshing and collision batching. No performance numbers yet.
-4. Replace the camera offset with a collision-aware third-person rig and animated body. Swimming currently approximates natural sea columns. Add fluid simulation, underwater effects, weather, more biomes and structures, wildlife, spatial audio, PBR art and effects.
+3. Profile mesh section collision cooking and frame times in Unreal Insights on integrated and discrete GPUs. Snapshots now query the local chunk and its eight neighbors. Profile this index on edited worlds and investigate greedy meshing and collision batching. No performance numbers yet.
+4. Test the spring arm against walls and cave ceilings and add an animated body. Swimming currently approximates natural sea columns. Add fluid simulation, underwater effects, weather, more biomes and structures, wildlife, spatial audio, PBR art and effects.
 5. Expand inventory, equipment, food, recipes, stations and construction parts. Add custom world and difficulty forms, settings persistence, accessibility and full menu navigation. Verify packaged Windows gameplay before distributing.

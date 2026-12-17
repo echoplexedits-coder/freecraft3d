@@ -1,6 +1,6 @@
 # FREECRAFT 3D
 
-Single-player voxel survival project for Unreal Engine 5.7 on Windows. Early source milestone. The native terrain tests run independently. Unreal compilation, play and packaging are pending. See [development progress](PROGRESS.md).
+Single-player voxel survival project for Unreal Engine 5.7 on Windows. Early source milestone. The native terrain tests run independently. Both Win64 Development targets compile and link. Content generation, play and packaging remain unverified. See [development progress](PROGRESS.md).
 
 ## Build
 

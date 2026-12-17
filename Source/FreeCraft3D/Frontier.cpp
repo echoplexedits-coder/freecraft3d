@@ -1,4 +1,5 @@
 #include "Frontier.h"
+#include "Modules/ModuleManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "Async/Async.h"
