@@ -1,6 +1,7 @@
 #include "Frontier.h"
 #include "Components/InputComponent.h"
 #include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -16,10 +17,14 @@ ARanger::ARanger()
 {
     PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(34, 88);
+    Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+    Boom->SetupAttachment(GetCapsuleComponent());
+    Boom->SetRelativeLocation(FVector(0, 0, 68));
+    Boom->TargetArmLength = 0;
+    Boom->ProbeSize = 14;
+    Boom->bUsePawnControlRotation = true;
     Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eyes"));
-    Eye->SetupAttachment(GetCapsuleComponent());
-    Eye->SetRelativeLocation(FVector(0, 0, 68));
-    Eye->bUsePawnControlRotation = true;
+    Eye->SetupAttachment(Boom, USpringArmComponent::SocketName);
     GetCharacterMovement()->GetNavAgentPropertiesRef().bCanCrouch = true;
     GetCharacterMovement()->JumpZVelocity = 535;
 }
@@ -72,10 +77,13 @@ void ARanger::Interact(bool Place)
     FHitResult Hit;
     FCollisionQueryParams Query(NAME_None, true, this);
     Query.bReturnFaceIndex = true;
-    if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From + Eye->GetForwardVector() * 650, ECC_Visibility, Query))
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From + Eye->GetForwardVector() * (650.f + Boom->TargetArmLength), ECC_Visibility, Query))
         return;
-    auto *Mesh = Cast<UProceduralMeshComponent>(Hit.GetComponent());
-    if (!Mesh)
+    // Keep the interaction radius independent of camera retraction.
+    if (FVector::DistSquared(Boom->GetComponentLocation(), Hit.ImpactPoint) > 650.0 * 650.0)
+        return;
+    auto *TerrainMesh = Cast<UProceduralMeshComponent>(Hit.GetComponent());
+    if (!TerrainMesh)
         return;
     FVector Pos = (Hit.ImpactPoint + Hit.ImpactNormal * (Place ? 2 : -2)) / 100;
     FIntVector P(FMath::FloorToInt(Pos.X), FMath::FloorToInt(Pos.Y), FMath::FloorToInt(Pos.Z));
@@ -101,7 +109,7 @@ void ARanger::Interact(bool Place)
     else
     {
         int32 Section = INDEX_NONE;
-        Mesh->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section);
+        TerrainMesh->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section);
         Id = Section;
         if (Id <= 0 || Id > fc::Crystal)
             return;
@@ -172,7 +180,7 @@ void ARanger::Tick(float Delta)
     if (Press(EKeys::F5))
     {
         Third = !Third;
-        Eye->SetRelativeLocation(FVector(Third ? -260 : 0, 0, Third ? 128 : 68));
+        Boom->TargetArmLength = Third ? 260.f : 0.f;
     }
     if (Press(EKeys::R) && S->Mode == 1)
         Flying = !Flying;

@@ -49,6 +49,8 @@ void AFrontierMode::InitGame(const FString &MapName, const FString &Options, FSt
         Data->Seed = UGameplayStatics::GetIntOption(Options, TEXT("Seed"), 731);
         Data->Mode = FMath::Clamp(UGameplayStatics::GetIntOption(Options, TEXT("Mode"), 0), 0, 2);
     }
+    for (const auto &Pair : Data->Changes)
+        EditBuckets.FindOrAdd(BucketFor(Pair.Key)).Add(Pair.Key);
     if (auto *BP = LoadClass<ARanger>(nullptr, TEXT("/Game/Frontier/BP_Ranger.BP_Ranger_C")))
         DefaultPawnClass = BP;
     GetWorld()->SpawnActor<APlayerStart>(Data->Position, Data->Aim);
@@ -99,8 +101,14 @@ void AFrontierMode::EndPlay(const EEndPlayReason::Type Reason)
     SaveWorld();
     Super::EndPlay(Reason);
 }
+FIntPoint AFrontierMode::BucketFor(FIntVector P) const
+{
+    return FIntPoint(fc::chunk(P.X, Width), fc::chunk(P.Y, Width));
+}
 void AFrontierMode::Edit(FIntVector P, uint8 Block)
 {
+    if (!Data->Changes.Contains(P))
+        EditBuckets.FindOrAdd(BucketFor(P)).Add(P);
     Data->Changes.Add(P, Block);
     for (auto &D : fc::Dir)
         Dirty.Add(FIntPoint(fc::chunk(P.X + D[0], Width), fc::chunk(P.Y + D[1], Width)));
@@ -161,12 +169,16 @@ void AFrontierMode::Tick(float Delta)
                 Pending.Add(Key);
                 int X = Key.X * Width, Y = Key.Y * Width;
                 std::vector<fc::Edit> Snapshot;
-                for (auto &Pair : Data->Changes)
-                {
-                    auto V = Pair.Key - FIntVector(X, Y, 0);
-                    if (V.X >= -1 && V.X <= Width && V.Y >= -1 && V.Y <= Width)
-                        Snapshot.push_back({V.X, V.Y, V.Z, Pair.Value});
-                }
+                // Include the one-cell halo so adjacent chunks agree on exposed faces.
+                for (int dx = -1; dx <= 1; ++dx)
+                    for (int dy = -1; dy <= 1; ++dy)
+                        if (const auto *Bucket = EditBuckets.Find(Key + FIntPoint(dx, dy)))
+                            for (const FIntVector &Cell : *Bucket)
+                            {
+                                const auto V = Cell - FIntVector(X, Y, 0);
+                                if (V.X >= -1 && V.X <= Width && V.Y >= -1 && V.Y <= Width)
+                                    Snapshot.push_back({V.X, V.Y, V.Z, Data->Changes.FindChecked(Cell)});
+                            }
                 TWeakObjectPtr<AFrontierMode> Weak(this);
                 Async(EAsyncExecution::ThreadPool,
                       [Weak, Key, X, Y, N = Width, Seed = Data->Seed, Snapshot = std::move(Snapshot)]() {
@@ -218,11 +230,8 @@ void AFrontierMode::Apply(FIntPoint Key, const std::vector<fc::Face> &Faces)
             B.Normals.Add(Normal);
     }
     Mesh->ClearAllMeshSections();
-    auto *Land = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Frontier/M_Strata.M_Strata"));
-    auto *Tide = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Frontier/M_Tide.M_Tide"));
     for (int i = 1; i < fc::Count; i++)
     {
-        auto *Surface = i == fc::Water ? Tide : Land;
         auto &B = Batches[i];
         if (!B.V.Num())
             continue;

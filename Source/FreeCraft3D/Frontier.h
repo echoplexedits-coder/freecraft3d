@@ -45,6 +45,9 @@ class AFrontierMode : public AGameModeBase
     UFUNCTION(BlueprintCallable) bool SaveWorld();
     void Edit(FIntVector P, uint8 Block);
     void Apply(FIntPoint Key, const std::vector<fc::Face> &Faces);
+    // Runtime index only. The flat save format remains compatible with earlier worlds.
+    TMap<FIntPoint, TArray<FIntVector>> EditBuckets;
+    FIntPoint BucketFor(FIntVector P) const;
     TMap<FIntPoint, AActor *> Chunks;
     TSet<FIntPoint> Pending, Dirty;
     FIntPoint Center = FIntPoint::ZeroValue;
@@ -61,6 +64,7 @@ class ARanger : public ACharacter
     GENERATED_BODY()
   public:
     ARanger();
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UCameraComponent> Eye;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Sensitivity = 1;
     UFUNCTION(BlueprintImplementableEvent) void BlockChanged(FVector Location, int32 MaterialIndex, bool Placed);
