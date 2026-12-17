@@ -14,6 +14,10 @@ Single-player voxel survival project for Unreal Engine 5.7 on Windows. Early sou
 4. Use Play in a new editor window. The engine Entry map is the default empty host. The game mode constructs lighting and terrain at runtime. The generated Highlands map is an optional empty host.
 5. Close the editor, then run PackageWindows.bat from a Windows command prompt for a Development build in Saved/WindowsBuild. Set UE_ROOT if the engine is outside its default location.
 
+## Wildlife
+
+Both versions use the same rabbit movement code. Up to six rabbits hop on level dry ground and flee within four blocks of the player. They have no collision or drops. Unreal draws instanced cube parts. The Windows preview tests the same parts against the terrain depth buffer.
+
 ## Playing
 
 Select one of three slots with Up/Down. Left/Right selects Survival, Creative or Exploration for a new slot. N rolls a seed. Enter opens the slot. For a named save launch with a map argument such as `/Engine/Maps/Entry?World=Vale?Seed=91?Mode=1`. Existing saves retain their mode and seed.

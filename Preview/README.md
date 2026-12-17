@@ -2,6 +2,8 @@
 
 Extract the ZIP and open Highlands.exe on 64-bit Windows. This native, software-rendered preview shares the Unreal terrain generator. It has its own controls, save files and 160 × 160 world. The terrain edge stops movement.
 
+Six wild rabbits can appear near you on dry ground. Approach one to see it flee. They are decorative and regenerate when you reopen a world.
+
 ## Play
 
 - Choose Survival or Creative with Left / Right. N changes the seed for a new world. Enter opens the selected mode's existing save or starts a world.

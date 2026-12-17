@@ -1,4 +1,4 @@
-#include "../Source/FreeCraft3D/Terrain.h"
+#include "../Source/FreeCraft3D/Wildlife.h"
 #include <array>
 #include <cassert>
 #include <iostream>
@@ -44,5 +44,25 @@ int main()
     };
     assert(!visible({}) && visible({{16, 0, 30, Air}}) && !visible({{16, 0, 30, Rock}}));
     assert(faces(40, 40, 16, 1) != faces(40, 40, 16, 2));
-    std::cout << "Passed terrain, seam and edit checks\n";
+    auto meadow = [](float, float) { return 31.f; };
+    auto pond = [](float, float) { return -1.f; };
+    Rabbit bunny;
+    updateRabbit(bunny, 0, 9, .01f, 0, 0, pond);
+    assert(!bunny.active);
+    updateRabbit(bunny, 0, 9, 1.f, 0, 0, meadow);
+    assert(bunny.active && bunny.pz() == 31);
+    const float start = bunny.x, row = bunny.y;
+    updateRabbit(bunny, 0, 9, .01f, start - 2, row, meadow);
+    assert(bunny.x > start && bunny.px() == start);
+    updateRabbit(bunny, 0, 9, .12f, start - 2, row, meadow);
+    assert(bunny.pz() > 31 && bunny.px() > start && bunny.px() < bunny.x);
+    updateRabbit(bunny, 0, 9, .12f, start - 2, row, meadow);
+    assert(bunny.pz() == 31 && bunny.px() == bunny.x);
+    const float ledge = bunny.x;
+    auto cliff = [=](float x, float) { return x > ledge ? 25.f : 31.f; };
+    updateRabbit(bunny, 0, 9, .1f, start - 2, row, cliff);
+    assert(bunny.x == ledge);
+    updateRabbit(bunny, 0, 9, 1.f, start - 2, row, pond);
+    assert(!bunny.active);
+    std::cout << "Passed terrain, seam, edit and rabbit checks\n";
 }

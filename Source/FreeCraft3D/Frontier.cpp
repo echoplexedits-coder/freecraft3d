@@ -1,6 +1,8 @@
 #include "Frontier.h"
 #include "Modules/ModuleManager.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "GameFramework/Controller.h"
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -28,6 +30,8 @@ AFrontierMode::AFrontierMode()
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Base(
         TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
     Palette.Add(Base.Object);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    RabbitCube = Cube.Object;
 }
 void AFrontierMode::InitGame(const FString &MapName, const FString &Options, FString &Error)
 {
@@ -70,6 +74,25 @@ void AFrontierMode::BeginPlay()
         auto *M = UMaterialInstanceDynamic::Create(Surface ? Surface : Palette[0].Get(), this);
         M->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Colors[i]));
         Palette.Add(M);
+    }
+    if (RabbitCube)
+    {
+        auto *Habitat = GetWorld()->SpawnActor<AActor>();
+        for (const FColor Color : {FColor(244,221,179),FColor(233,133,123),FColor(35,26,24)})
+        {
+            auto *Layer = NewObject<UInstancedStaticMeshComponent>(Habitat);
+            if (!Habitat->GetRootComponent()) Habitat->SetRootComponent(Layer);
+            else Layer->SetupAttachment(Habitat->GetRootComponent());
+            Layer->SetMobility(EComponentMobility::Movable);
+            Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Layer->SetCanEverAffectNavigation(false);
+            Layer->SetStaticMesh(RabbitCube);
+            auto *Mat=UMaterialInstanceDynamic::Create(Palette[0].Get(),this);
+            Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Color));
+            Layer->SetMaterial(0,Mat);
+            Layer->RegisterComponent();
+            Fur.Add(Layer);
+        }
     }
     auto *Sky = GetWorld()->SpawnActor<AActor>();
     auto *Atmos = NewObject<USkyAtmosphereComponent>(Sky);
@@ -147,6 +170,7 @@ void AFrontierMode::Tick(float Delta)
     Mist->GetComponent()->SetFogDensity(.015f + .025f * (1 - Day) + .055f * Rain);
     if (Ready && !Menu && (SaveClock += Delta) > 60 && Writable)
         SaveWorld();
+    if (Ready) UpdateWildlife(Delta, P->GetActorLocation());
     Radius = FMath::Clamp(Radius, 2, 10);
     FVector L = P->GetActorLocation() / (100. * Width);
     Center = FIntPoint(FMath::FloorToInt(L.X), FMath::FloorToInt(L.Y));
@@ -248,5 +272,42 @@ void AFrontierMode::Apply(FIntPoint Key, const std::vector<fc::Face> &Faces)
         Mesh->CreateMeshSection(i, B.V, B.Indices, B.Normals, B.UV, TArray<FColor>(), TArray<FProcMeshTangent>(),
                                 i != fc::Water);
         Mesh->SetMaterial(i, Palette[i]);
+    }
+}
+
+void AFrontierMode::UpdateWildlife(float Delta, FVector Location)
+{
+    if (Fur.Num()!=3) return;
+    auto Surface = [this](float X,float Y) -> float {
+        const FVector Top(X*100,Y*100,fc::Height*100);
+        FHitResult Hit;
+        if (!GetWorld()->LineTraceSingleByChannel(Hit,Top,FVector(Top.X,Top.Y,0),ECC_Visibility,
+            FCollisionQueryParams(NAME_None,true,UGameplayStatics::GetPlayerPawn(this,0)))) return -1;
+        if (Hit.ImpactPoint.Z < (fc::Sea+1)*100 || !Cast<UProceduralMeshComponent>(Hit.GetComponent())) return -1;
+        if (Hit.ImpactPoint.Z > (fc::ground(FMath::FloorToInt(X),FMath::FloorToInt(Y),Data->Seed)+1)*100+1) return -1;
+        return Hit.ImpactPoint.Z/100;
+    };
+    int32 Counts[3]={};
+    for (int32 Index=0;Index<6;Index++)
+    {
+        auto &B=Rabbits[Index];
+        fc::updateRabbit(B,Index,Data->Seed,Delta,Location.X/100,Location.Y/100,Surface);
+        if (!B.active) continue;
+        FQuat Rotation(FVector::UpVector,B.heading);
+        for(const auto &Part:fc::Parts)
+        {
+            auto *Layer=Fur[Part.tint].Get();
+            const FVector Pos=FVector(B.px(),B.py(),B.pz())+Rotation.RotateVector(FVector(Part.x,Part.y,Part.z));
+            const FTransform Pose(Rotation,Pos*100,FVector(Part.w,Part.d,Part.h));
+            int32 Id=Counts[Part.tint]++;
+            if (Id>=Layer->GetInstanceCount()) Layer->AddInstance(Pose);
+            else Layer->UpdateInstanceTransform(Id,Pose,false,false,true);
+        }
+    }
+    for(int32 i=0;i<3;i++)
+    {
+        auto *Layer=Fur[i].Get();
+        while(Layer->GetInstanceCount()>Counts[i]) Layer->RemoveInstance(Layer->GetInstanceCount()-1);
+        Layer->MarkRenderStateDirty();
     }
 }

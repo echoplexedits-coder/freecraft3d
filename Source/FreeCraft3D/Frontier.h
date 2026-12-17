@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/SaveGame.h"
 #include "Terrain.h"
+#include "Wildlife.h"
 #include "Frontier.generated.h"
 
 UCLASS()
@@ -43,6 +44,10 @@ class AFrontierMode : public AGameModeBase
     UPROPERTY() TObjectPtr<class ADirectionalLight> Sun;
     UPROPERTY() TObjectPtr<class AExponentialHeightFog> Mist;
     UFUNCTION(BlueprintCallable) bool SaveWorld();
+    UPROPERTY() TObjectPtr<class UStaticMesh> RabbitCube;
+    UPROPERTY() TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Fur;
+    fc::Rabbit Rabbits[6];
+    void UpdateWildlife(float Delta, FVector Location);
     void Edit(FIntVector P, uint8 Block);
     void Apply(FIntPoint Key, const std::vector<fc::Face> &Faces);
     // Runtime index only. The flat save format remains compatible with earlier worlds.

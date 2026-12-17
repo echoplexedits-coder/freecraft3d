@@ -1,6 +1,6 @@
 #define NOMINMAX
 #include <windows.h>
-#include "../Source/FreeCraft3D/Terrain.h"
+#include "../Source/FreeCraft3D/Wildlife.h"
 #include <fstream>
 #include <string>
 #include <chrono>
@@ -124,8 +124,86 @@ Vec forward()
 {
     return {cosf(g.yaw) * cosf(g.pitch), sinf(g.yaw) * cosf(g.pitch), sinf(g.pitch)};
 }
+Rabbit rabbits[6];
+float depth[H][W];
+float surface(float x, float y)
+{
+    int i = int(floor(x)), j = int(floor(y));
+    if (!inside(i, j, 1))
+        return -1;
+    int top = ground(i, j, g.seed);
+    for (int k = Height - 1; k >= Sea; k--)
+    {
+        int id = block(i, j, k);
+        if (id == Air)
+            continue;
+        return id == Water || k > top ? -1.f : float(k + 1);
+    }
+    return -1;
+}
+void wildlife(float dt)
+{
+    for (int i = 0; i < 6; i++)
+        updateRabbit(rabbits[i], i, g.seed, dt, g.p.x, g.p.y, surface);
+}
+float dot(Vec a, Vec b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+// Ray-box tests are restricted to the projected bounds of each rabbit.
+int drawRabbits(Vec f, Vec r, Vec u)
+{
+    constexpr Color fur[] = {0xffecc5, 0xf78d86, 0x201c23};
+    int count = 0;
+    for (const auto &b : rabbits)
+    {
+        if (!b.active)
+            continue;
+        Vec relative = {b.px() - g.p.x, b.py() - g.p.y, b.pz() - g.p.z};
+        Vec mid = relative + Vec{0, 0, .38f};
+        float distance = dot(mid, f);
+        if (distance < .15f)
+            continue;
+        float radius = 280.f / std::max(.15f, distance - .65f);
+        float cx = W * .5f + 270 * dot(mid, r) / distance, cy = H * .5f - 270 * dot(mid, u) / distance;
+        float cs = cosf(b.heading), sn = sinf(b.heading);
+        auto local = [&](Vec v) { return Vec{cs * v.x + sn * v.y, cs * v.y - sn * v.x, v.z}; };
+        Vec origin = local(relative * -1.f);
+        for (int y = std::max(0, int(cy - radius)); y < std::min(H, int(cy + radius) + 1); y++)
+            for (int x = std::max(0, int(cx - radius)); x < std::min(W, int(cx + radius) + 1); x++)
+            {
+                Vec d = local(f + r * ((x - W / 2) / 270.f) + u * ((H / 2 - y) / 270.f));
+                auto inverse = [](float v) { return fabsf(v) < 1e-7f ? 1e7f : 1 / v; };
+                Vec inv = {inverse(d.x), inverse(d.y), inverse(d.z)};
+                for (auto part : Parts)
+                {
+                    float lo = 0, hi = depth[y][x], light = .7f;
+                    auto slab = [&](float center, float size, float invDir, float shade) {
+                        float a = (center - size * .5f) * invDir, bound = (center + size * .5f) * invDir;
+                        if (a > bound)
+                            std::swap(a, bound);
+                        if (a > lo)
+                        {
+                            lo = a;
+                            light = shade;
+                        }
+                        hi = std::min(hi, bound);
+                        return lo < hi;
+                    };
+                    if (!slab(part.x - origin.x, part.w, inv.x, .86f) ||
+                        !slab(part.y - origin.y, part.d, inv.y, .72f) || !slab(part.z - origin.z, part.h, inv.z, 1.f))
+                        continue;
+                    depth[y][x] = lo;
+                    pixels[y][x] =
+                        mix(mix(0x101622, fur[part.tint], light * (.3f + .7f * day)), mist, lo * lo * .00030f);
+                    ++count;
+                }
+            }
+    }
+    return count;
+}
 // Grid traversal stops at the first opaque cell. Water blends over the bed below.
-Color trace(Vec d, Hit *hit = nullptr)
+Color trace(Vec d, Hit *hit = nullptr, float *range = nullptr)
 {
     int c[] = {int(floor(g.p.x)), int(floor(g.p.y)), int(floor(g.p.z))};
     float p[] = {g.p.x, g.p.y, g.p.z}, v[] = {d.x, d.y, d.z}, dt[3], next[3];
@@ -164,6 +242,8 @@ Color trace(Vec d, Hit *hit = nullptr)
             *hit = {x, y, z, a, step[a], id, t};
             return 0;
         }
+        if (range)
+            *range = t;
         Vec q = g.p + d * t;
         unsigned rnd = fc::hash(int(floor(q.x * 8)), int(floor(q.y * 8)), unsigned(int(floor(q.z * 8))));
         float light = (a == 2   ? (step[a] < 0 ? 1.f : .44f)
@@ -205,7 +285,10 @@ void render()
         {
             Vec line = f + u * ((H / 2 - y) / 270.f);
             for (int x = 0; x < W; x++)
-                pixels[y][x] = trace(line + r * ((x - W / 2) / 270.f));
+            {
+                depth[y][x] = 60;
+                pixels[y][x] = trace(line + r * ((x - W / 2) / 270.f), nullptr, &depth[y][x]);
+            }
         }
     };
     std::thread a(stripe, 1), b(stripe, 2), c(stripe, 3);
@@ -213,6 +296,7 @@ void render()
     a.join();
     b.join();
     c.join();
+    drawRabbits(f, r, u);
     g = player;
 }
 
@@ -265,6 +349,8 @@ bool held(int k)
 float autosave = 0;
 void tick(float t)
 {
+    if (!menu)
+        wildlife(t);
     g.clock += t;
     noticeTime -= t;
     if (menu)
@@ -561,6 +647,18 @@ int check()
     if (!load() || g.pick != 1 || cell(0, 0, 30) != Turf)
         return 5;
     std::filesystem::remove(savePath);
+    wildlife(.01f);
+    if (!rabbits[0].active)
+        return 7;
+    g.yaw = .7854f;
+    g.pitch = -.34f;
+    render();
+    auto bi2 = info();
+    BITMAPFILEHEADER hdr = {0x4d42, DWORD(54 + sizeof pixels), 0, 0, 54};
+    std::ofstream view("wildlife.bmp", std::ios::binary);
+    view.write((char *)&hdr, 14);
+    view.write((char *)&bi2, 40);
+    view.write((char *)pixels, sizeof pixels);
     menu = true;
     render();
     auto bi = info();
