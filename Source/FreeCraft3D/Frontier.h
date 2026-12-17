@@ -53,9 +53,9 @@ class AFrontierMode : public AGameModeBase
     FIntPoint Center = FIntPoint::ZeroValue;
     FString Slot;
     bool Menu = true;
-    int32 Choice = 0, NewMode = 0, NewSeed = 731;
+    int32 Choice = 0, NewMode = 0, NewSeed = 9;
     bool Ready = false, Started = false, Writable = true;
-    float SaveClock = 0;
+    float SaveClock = 0, Rain = 0;
 };
 
 UCLASS(Blueprintable)
@@ -81,6 +81,8 @@ class ARanger : public ACharacter
     float Energy = 100, Until = 0;
     FString Notice;
     int32 Selected = 0;
+    bool Submerged = false, Exposed = false;
+    float ShelterCheck = 0;
     bool Bag = false, Third = false, Flying = false, Swimming = false;
 };
 

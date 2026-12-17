@@ -1,4 +1,4 @@
-"""Run in a freshly built UE 5.5 Editor via Tools > Execute Python Script."""
+"""Run in a freshly built UE 5.7 Editor via Tools > Execute Python Script."""
 import unreal as ue
 
 assets = ue.AssetToolsHelpers.get_asset_tools()
@@ -94,3 +94,6 @@ def build():
 
 if __name__ == "__main__":
     build()
+    for asset in ("BP_Ranger", "M_Strata", "M_Tide", "Highlands"):
+        if not library.does_asset_exist("/Game/Frontier/" + asset):
+            raise RuntimeError("Missing generated asset " + asset)

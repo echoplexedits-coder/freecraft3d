@@ -27,6 +27,15 @@ int main()
                     assert(full.erase(f) == 1);
         assert(full.empty());
     }
+    // The standalone preview must see exactly the material of every exposed Unreal face.
+    std::vector<uint8_t> snapshot;
+    std::vector<Edit> changes = {{4, 3, 51, Copper}, {0, 0, 30, Air}};
+    build(-8, -8, 16, 9, changes, &snapshot);
+    assert(snapshot.size() == 18 * 18 * Height);
+    auto at = [&](int i, int j, int k) { return snapshot[((i + 1) * 18 + j + 1) * Height + k]; };
+    assert(at(4, 3, 51) == Copper && at(0, 0, 30) == Air);
+    for (const auto &face : build(-8, -8, 16, 9, changes))
+        assert(at(face.x, face.y, face.z) == face.block);
     auto visible = [](std::vector<Edit> edits) {
         for (auto f : build(-16, 0, 16, 42, edits))
             if (f.x == 15 && f.y == 0 && f.z == 30 && f.side == 0)

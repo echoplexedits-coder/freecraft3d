@@ -5,3 +5,9 @@ Saved/
 .vs/
 *.sln
 __pycache__/
+
+Preview/*.obj
+Preview/*.exe
+Preview/frame.*
+Preview/*.fc
+Preview/*.fc.tmp

@@ -65,7 +65,8 @@ struct Edit
     uint8_t block;
 };
 constexpr int Dir[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-inline std::vector<Face> build(int ox, int oy, int n, uint32_t seed, const std::vector<Edit> &edits)
+inline std::vector<Face> build(int ox, int oy, int n, uint32_t seed, const std::vector<Edit> &edits,
+                               std::vector<uint8_t> *snapshot = nullptr)
 {
     // One-cell halo for visibility, two extra cells for crowns across borders.
     std::vector<uint8_t> grid((n + 2) * (n + 2) * Height);
@@ -117,6 +118,11 @@ inline std::vector<Face> build(int ox, int oy, int n, uint32_t seed, const std::
     for (auto e : edits)
         if (e.x >= -1 && e.x <= n && e.y >= -1 && e.y <= n && e.z > 0 && e.z < Height)
             cell(e.x, e.y, e.z) = e.block;
+    if (snapshot)
+    {
+        snapshot->swap(grid);
+        return {};
+    }
     std::vector<Face> out;
     for (int i = 0; i < n; i++)
         for (int j = 0; j < n; j++)

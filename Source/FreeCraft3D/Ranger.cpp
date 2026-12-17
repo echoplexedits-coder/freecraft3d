@@ -230,8 +230,22 @@ void ARanger::Tick(float Delta)
     auto *Move = GetCharacterMovement();
     FVector Loc = GetActorLocation();
     int X = FMath::FloorToInt(Loc.X / 100), Y = FMath::FloorToInt(Loc.Y / 100);
-    Swimming =
-        Loc.Z < (fc::Sea + 1) * 100 && fc::ground(X, Y, S->Seed) < fc::Sea && Loc.Z > fc::ground(X, Y, S->Seed) * 100;
+    auto InWater = [&](double Z) {
+        const int Level = FMath::FloorToInt(Z / 100.);
+        if (const uint8 *Edit = S->Changes.Find(FIntVector(X, Y, Level)))
+            return *Edit == fc::Water;
+        return Level <= fc::Sea && Level > fc::ground(X, Y, S->Seed);
+    };
+    Swimming = InWater(Loc.Z);
+    Submerged = InWater(Boom->GetComponentLocation().Z);
+    ShelterCheck -= Delta;
+    if (G->Rain > 0 && ShelterCheck <= 0)
+    {
+        const FVector Head = Boom->GetComponentLocation();
+        Exposed = !GetWorld()->LineTraceTestByChannel(Head, Head + FVector(0, 0, 9000),
+            ECC_Visibility, FCollisionQueryParams(NAME_None, true, this));
+        ShelterCheck = .25f;
+    }
     if (Swimming || Flying)
     {
         Move->SetMovementMode(MOVE_Flying);
@@ -257,8 +271,7 @@ void ARanger::Tick(float Delta)
     if (S->Mode == 0)
     {
         S->Hunger = FMath::Max(0.f, S->Hunger - Delta * (Sprint ? .12f : .045f));
-        bool Under = Swimming && Loc.Z + 68 < (fc::Sea + 1) * 100;
-        S->Breath = FMath::Clamp(S->Breath + Delta * (Under ? -5 : 18), 0.f, 100.f);
+        S->Breath = FMath::Clamp(S->Breath + Delta * (Submerged ? -5 : 18), 0.f, 100.f);
         if (!S->Breath || !S->Hunger)
             S->Health -= Delta * 7;
         else if (S->Hunger > 75)
@@ -313,11 +326,27 @@ void AFrontierHUD::DrawHUD()
         DrawText(TEXT("P   /   Resume"), Ink, X - 125, Y + 12);
         return;
     }
-    DrawRect(Panel, 18, 18, 294, 75);
+    if (P->Submerged)
+        DrawRect(FLinearColor(.01f,.23f,.35f,.42f),0,0,2*X,2*Y);
+    else if (G->Rain > 0 && P->Exposed)
+    {
+        const float Seconds = GetWorld()->GetTimeSeconds();
+        for(int i=0; i<int(175*G->Rain); ++i)
+        {
+            const float DropY = FMath::Fmod(i*.618034f + Seconds*(1.1f+.07f*(i%6)),1.f);
+            const float DropX = FMath::Fmod(i*.381966f + .09f*DropY,1.f);
+            DrawLine(DropX*2*X,DropY*2*Y,DropX*2*X+2,DropY*2*Y+12,
+                     FLinearColor(.65f,.83f,1.f,.32f*G->Rain),1.f);
+        }
+    }
+    DrawRect(Panel, 18, 18, 294, 105);
     DrawText(TEXT("FREECRAFT  3D    /    ") + G->Slot, Gold, 30, 28, nullptr, 1.25);
     DrawText(FString::Printf(TEXT("HP %.0f    FOOD %.0f    RUN %.0f    AIR %.0f"), S->Health, S->Hunger, P->Energy,
                              S->Breath),
              Ink, 30, 57);
+    const int Minutes = int(S->Hour * 60);
+    DrawText(FString::Printf(TEXT("%02d:%02d   /   %s"),Minutes/60,Minutes%60,
+        P->Submerged ? TEXT("Underwater") : G->Rain>.1f ? TEXT("Rain") : TEXT("Clear")),Gold,30,96);
     DrawRect(Ink, X - 7, Y, 15, 2);
     DrawRect(Ink, X, Y - 7, 2, 15);
     float W = FMath::Min(78.f, X * .21f);

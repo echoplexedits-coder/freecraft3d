@@ -2,13 +2,17 @@
 
 Single-player voxel survival project for Unreal Engine 5.7 on Windows. Early source milestone. The native terrain tests run independently. Both Win64 Development targets compile and link. Content generation, play and packaging remain unverified. See [development progress](PROGRESS.md).
 
-## Build
+## Play the standalone Windows preview
+
+[Highlands](Preview/README.md) runs on 64-bit Windows independently of Unreal. Run Preview\Build.cmd to compile and test it, then launch Preview\Highlands.exe. Its 160 × 160 world uses the same terrain generator. It has separate saves and a CPU renderer. The Unreal target continues to stream chunks.
+
+## Unreal build
 
 1. Install UE 5.7 and Visual Studio 2022 with Game development with C++, MSVC and the Windows SDK.
 2. Right-click FreeCraft3D.uproject and generate Visual Studio project files. Build FreeCraft3DEditor with Development Editor / Win64. Open the project.
 3. In a clean editor session run Tools → Execute Python Script and choose Content/Python/build_content.py. Save any open work first because the script switches levels. This is intended to generate BP_Ranger, M_Strata, M_Tide and Highlands under /Game/Frontier. Restart to use the assets. Without generation, missing asset log messages are expected and the code falls back to the native character and the engine shape material. Water is opaque in fallback mode.
 4. Use Play in a new editor window. The engine Entry map is the default empty host. The game mode constructs lighting and terrain at runtime. The generated Highlands map is an optional empty host.
-5. Run PackageWindows.bat from a Windows command prompt for a Development build in Saved/WindowsBuild. Set UE_ROOT if the engine is outside its default location.
+5. Close the editor, then run PackageWindows.bat from a Windows command prompt for a Development build in Saved/WindowsBuild. Set UE_ROOT if the engine is outside its default location.
 
 ## Playing
 

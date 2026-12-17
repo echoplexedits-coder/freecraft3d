@@ -47,7 +47,7 @@ void AFrontierMode::InitGame(const FString &MapName, const FString &Options, FSt
     {
         Data = NewObject<UFrontierSave>(this);
         Data->Items.SetNumZeroed(fc::Count);
-        Data->Seed = UGameplayStatics::GetIntOption(Options, TEXT("Seed"), 731);
+        Data->Seed = UGameplayStatics::GetIntOption(Options, TEXT("Seed"), 9);
         Data->Mode = FMath::Clamp(UGameplayStatics::GetIntOption(Options, TEXT("Mode"), 0), 0, 2);
     }
     for (const auto &Pair : Data->Changes)
@@ -120,6 +120,12 @@ void AFrontierMode::Tick(float Delta)
     auto *P = Cast<ARanger>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (!P || !Sun)
         return;
+    if (Menu)
+    {
+        P->SetActorLocation(FVector(-700, -800, 4100));
+        if (P->GetController())
+            P->GetController()->SetControlRotation(FRotator(-19, 42 + GetWorld()->GetTimeSeconds() * 3, 0));
+    }
     if (!Started)
     {
         Started = true;
@@ -132,11 +138,14 @@ void AFrontierMode::Tick(float Delta)
     Data->Hour = FMath::Fmod(Data->Hour + Delta / 50.f, 24.f);
     float Angle = (Data->Hour - 6) * 15;
     float Day = FMath::Max(0.f, FMath::Sin(FMath::DegreesToRadians(Angle)));
+    // Use world time so rain resumes at the same intensity after loading a save.
+    const float Phase = Data->Hour * (PI / 3.f) + (Data->Seed % 97) * .37f;
+    Rain = FMath::SmoothStep(.48f, .94f, FMath::Sin(Phase));
     Sun->SetActorRotation(FRotator(-Angle, 32, 0));
-    Sun->GetLightComponent()->SetIntensity(12 * Day + .05f);
+    Sun->GetLightComponent()->SetIntensity(12 * Day * (1.f - .65f * Rain) + .05f);
     Sun->GetLightComponent()->SetLightColor(FLinearColor(1, .54f + .44f * Day, .33f + .63f * Day));
-    Mist->GetComponent()->SetFogDensity(.015f + .025f * (1 - Day));
-    if (Ready && (SaveClock += Delta) > 60 && Writable)
+    Mist->GetComponent()->SetFogDensity(.015f + .025f * (1 - Day) + .055f * Rain);
+    if (Ready && !Menu && (SaveClock += Delta) > 60 && Writable)
         SaveWorld();
     Radius = FMath::Clamp(Radius, 2, 10);
     FVector L = P->GetActorLocation() / (100. * Width);
